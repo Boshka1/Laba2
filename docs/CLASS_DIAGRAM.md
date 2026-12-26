@@ -1,4 +1,4 @@
-# Диаграмма классов ЛР2 (Пункт 6: Стратегия + Одиночка + Адаптер)
+# Диаграмма классов ЛР2 (Полная архитектура: Стратегия + Одиночка + Адаптер + Декораторы)
 
 ```mermaid
 classDiagram
@@ -70,6 +70,8 @@ classDiagram
         +replaceById(int id, Client updatedData) Client
         +deleteById(int id) boolean
         +getCount() int
+        +mapRowToClient(ResultSet rs) Client$
+        +mapRowToClientShort(ResultSet rs) ClientShort$
     }
 
     class DatabaseConnection {
@@ -92,6 +94,60 @@ classDiagram
         +map(ResultSet rs) T
     }
 
+    class ClientRepositoryDecorator {
+        <<abstract>>
+        #ClientRepository wrapped
+        #ClientRepositoryDecorator(ClientRepository wrapped)
+        +getById(int id) Client
+        +getKNShortList(int k, int n) List~ClientShort~
+        +add(Client client) Client
+        +replaceById(int id, Client updatedData) Client
+        +deleteById(int id) boolean
+        +getCount() int
+    }
+
+    class ClientRepDBDecorator {
+        -DatabaseConnection db
+        -ClientFilter defaultFilter
+        -ClientSortField defaultSortField
+        -boolean defaultAscending
+        +ClientRepDBDecorator(ClientRepDBAdapter adapter, ClientFilter filter, ClientSortField sortField, boolean ascending)
+        +getKNShortList(int k, int n) List~ClientShort~
+        +getKNShortList(int k, int n, ClientFilter filter, ClientSortField sortField, boolean ascending) List~ClientShort~
+        +getCount() int
+        +getCount(ClientFilter filter) int
+    }
+
+    class ClientRepFileDecorator {
+        -ClientRepFile fileRepository
+        -ClientFilter defaultFilter
+        -ClientSortField defaultSortField
+        -boolean defaultAscending
+        +ClientRepFileDecorator(ClientRepFile fileRepository, ClientFilter filter, ClientSortField sortField, boolean ascending)
+        +getKNShortList(int k, int n) List~ClientShort~
+        +getKNShortList(int k, int n, ClientFilter filter, ClientSortField sortField, boolean ascending) List~ClientShort~
+        +getCount() int
+        +getCount(ClientFilter filter) int
+    }
+
+    class ClientFilter {
+        -String nameContains
+        -String activityTypeContains
+        -String addressContains
+        +ClientFilter(String nameContains, String activityTypeContains, String addressContains)
+        +empty() ClientFilter$
+        +matches(Client client) boolean
+    }
+
+    class ClientSortField {
+        <<enumeration>>
+        ID
+        NAME
+        ACTIVITY_TYPE
+        INN
+        +getColumnName() String
+    }
+
     ClientRepFile ..|> ClientRepository : implements
     ClientRepFile o-- FileStorageStrategy : delegates (Strategy)
     JsonFileStrategy ..|> FileStorageStrategy : implements
@@ -100,4 +156,12 @@ classDiagram
     ClientRepDBAdapter o-- ClientRepDB : adapts
     ClientRepDB --> DatabaseConnection : delegates
     DatabaseConnection ..> RowMapper : uses
+    ClientRepositoryDecorator ..|> ClientRepository : implements
+    ClientRepositoryDecorator o-- ClientRepository : wraps
+    ClientRepDBDecorator --|> ClientRepositoryDecorator : extends
+    ClientRepFileDecorator --|> ClientRepositoryDecorator : extends
+    ClientRepDBDecorator ..> ClientFilter : uses
+    ClientRepDBDecorator ..> ClientSortField : uses
+    ClientRepFileDecorator ..> ClientFilter : uses
+    ClientRepFileDecorator ..> ClientSortField : uses
 ```

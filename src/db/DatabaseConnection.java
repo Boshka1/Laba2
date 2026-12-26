@@ -50,7 +50,7 @@ public final class DatabaseConnection {
     public <T> List<T> queryList(String sql, RowMapper<T> mapper, Object... params) {
         List<T> results = new ArrayList<>();
         try (PreparedStatement stmt = prepare(sql, params);
-             ResultSet rs = stmt.executeQuery()) {
+                ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
                 results.add(mapper.map(rs));
             }
@@ -62,7 +62,7 @@ public final class DatabaseConnection {
 
     public <T> T queryOne(String sql, RowMapper<T> mapper, Object... params) {
         try (PreparedStatement stmt = prepare(sql, params);
-             ResultSet rs = stmt.executeQuery()) {
+                ResultSet rs = stmt.executeQuery()) {
             if (rs.next()) {
                 return mapper.map(rs);
             }
@@ -82,7 +82,7 @@ public final class DatabaseConnection {
 
     public int executeInsertReturningId(String sql, Object... params) {
         try (PreparedStatement stmt = prepare(sql, params);
-             ResultSet rs = stmt.executeQuery()) {
+                ResultSet rs = stmt.executeQuery()) {
             if (rs.next()) {
                 return rs.getInt(1);
             }

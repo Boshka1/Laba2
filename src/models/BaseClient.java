@@ -10,7 +10,8 @@ public abstract class BaseClient {
     private String activityType;
     private String phone;
 
-    private static final String PHONE_REGEX = "^(\\+7|8)[\\s\\-]?\\(?\\d{3}\\)?[\\s\\-]?\\d{3}[\\s\\-]?\\d{2}[\\s\\-]?\\d{2}$";
+    private static final String PHONE_REGEX =
+            "^(\\+7|8)[\\s\\-]?\\(?\\d{3}\\)?[\\s\\-]?\\d{3}[\\s\\-]?\\d{2}[\\s\\-]?\\d{2}$";
 
     protected BaseClient(int id, String name, String activityType, String phone) {
         setId(id);
@@ -112,8 +113,12 @@ public abstract class BaseClient {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
         BaseClient that = (BaseClient) o;
         return Objects.equals(name, that.name) && Objects.equals(phone, that.phone);
     }
