@@ -1,22 +1,27 @@
 import db.DatabaseConnection;
-import models.ClientShort;
 import repositories.ClientRepDB;
+import repositories.ClientRepDBAdapter;
+import repositories.ClientRepFile;
+import repositories.ClientRepository;
+import repositories.JsonFileStrategy;
+import repositories.YamlFileStrategy;
 
 import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
-        DatabaseConnection db1 = DatabaseConnection.getInstance();
-        DatabaseConnection db2 = DatabaseConnection.getInstance();
-        System.out.println("Проверка Singleton (db1 == db2): " + (db1 == db2));
+        List<ClientRepository> repositories = List.of(
+                new ClientRepFile("data/clients.json", new JsonFileStrategy()),
+                new ClientRepFile("data/clients.yaml", new YamlFileStrategy()),
+                new ClientRepDBAdapter(new ClientRepDB())
+        );
 
-        ClientRepDB dbRepo = new ClientRepDB();
-        System.out.println("PostgreSQL count (через Singleton): " + dbRepo.getCount());
-
-        List<ClientShort> page1 = dbRepo.getKNShortList(1, 3);
-        for (ClientShort item : page1) {
-            System.out.println("  " + item);
+        for (ClientRepository repo : repositories) {
+            System.out.println(repo.getClass().getSimpleName()
+                    + " -> count=" + repo.getCount()
+                    + ", first=" + repo.getKNShortList(1, 1).get(0));
         }
-        db1.close();
+
+        DatabaseConnection.getInstance().close();
     }
 }
