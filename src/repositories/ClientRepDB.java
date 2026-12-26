@@ -1,45 +1,34 @@
 package repositories;
 
+import db.DatabaseConnection;
 import models.Client;
 import models.ClientShort;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 
 public class ClientRepDB {
-    private final String url;
-    private final String user;
-    private final String password;
+    private final DatabaseConnection db;
 
-    public ClientRepDB(String url, String user, String password) {
-        this.url = url;
-        this.user = user;
-        this.password = password;
+    public ClientRepDB() {
+        this(DatabaseConnection.getInstance());
     }
 
-    private Connection openConnection() throws SQLException {
-        return DriverManager.getConnection(url, user, password);
+    public ClientRepDB(DatabaseConnection db) {
+        if (db == null) {
+            throw new IllegalArgumentException("Подключение к БД не может быть null");
+        }
+        this.db = db;
+    }
+
+    public DatabaseConnection getDb() {
+        return db;
     }
 
     public Client getById(int id) {
         String sql = "SELECT id, name, activity_type, address, phone, inn, email FROM clients WHERE id = ?";
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, id);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return mapRowToClient(rs);
-                }
-                return null;
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка получения клиента по ID из БД", e);
-        }
+        return db.queryOne(sql, ClientRepDB::mapRowToClient, id);
     }
 
     public List<ClientShort> getKNShortList(int k, int n) {
@@ -48,20 +37,7 @@ public class ClientRepDB {
         }
         int offset = (k - 1) * n;
         String sql = "SELECT id, name, activity_type, phone FROM clients ORDER BY id ASC LIMIT ? OFFSET ?";
-        List<ClientShort> result = new ArrayList<>();
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, n);
-            stmt.setInt(2, offset);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    result.add(mapRowToClientShort(rs));
-                }
-            }
-            return result;
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка получения списка ClientShort из БД", e);
-        }
+        return db.queryList(sql, ClientRepDB::mapRowToClientShort, n, offset);
     }
 
     public Client add(Client client) {
@@ -70,32 +46,24 @@ public class ClientRepDB {
         }
         String sql = "INSERT INTO clients (name, activity_type, address, phone, inn, email) "
                 + "VALUES (?, ?, ?, ?, ?, ?) RETURNING id";
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, client.getName());
-            stmt.setString(2, client.getActivityType());
-            stmt.setString(3, client.getAddress());
-            stmt.setString(4, client.getPhone());
-            stmt.setString(5, client.getInn());
-            stmt.setString(6, client.getEmail());
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    int generatedId = rs.getInt(1);
-                    return new Client(
-                            generatedId,
-                            client.getName(),
-                            client.getActivityType(),
-                            client.getAddress(),
-                            client.getPhone(),
-                            client.getInn(),
-                            client.getEmail()
-                    );
-                }
-                throw new RuntimeException("БД не вернула сгенерированный ID");
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка добавления клиента в БД: " + e.getMessage(), e);
-        }
+        int generatedId = db.executeInsertReturningId(
+                sql,
+                client.getName(),
+                client.getActivityType(),
+                client.getAddress(),
+                client.getPhone(),
+                client.getInn(),
+                client.getEmail()
+        );
+        return new Client(
+                generatedId,
+                client.getName(),
+                client.getActivityType(),
+                client.getAddress(),
+                client.getPhone(),
+                client.getInn(),
+                client.getEmail()
+        );
     }
 
     public Client replaceById(int id, Client updatedData) {
@@ -104,59 +72,42 @@ public class ClientRepDB {
         }
         String sql = "UPDATE clients SET name = ?, activity_type = ?, address = ?, phone = ?, inn = ?, email = ? "
                 + "WHERE id = ?";
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, updatedData.getName());
-            stmt.setString(2, updatedData.getActivityType());
-            stmt.setString(3, updatedData.getAddress());
-            stmt.setString(4, updatedData.getPhone());
-            stmt.setString(5, updatedData.getInn());
-            stmt.setString(6, updatedData.getEmail());
-            stmt.setInt(7, id);
-            int affected = stmt.executeUpdate();
-            if (affected == 0) {
-                throw new IllegalArgumentException("Клиент с ID " + id + " не найден в БД");
-            }
-            return new Client(
-                    id,
-                    updatedData.getName(),
-                    updatedData.getActivityType(),
-                    updatedData.getAddress(),
-                    updatedData.getPhone(),
-                    updatedData.getInn(),
-                    updatedData.getEmail()
-            );
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка обновления клиента в БД: " + e.getMessage(), e);
+        int affected = db.executeUpdate(
+                sql,
+                updatedData.getName(),
+                updatedData.getActivityType(),
+                updatedData.getAddress(),
+                updatedData.getPhone(),
+                updatedData.getInn(),
+                updatedData.getEmail(),
+                id
+        );
+        if (affected == 0) {
+            throw new IllegalArgumentException("Клиент с ID " + id + " не найден в БД");
         }
+        return new Client(
+                id,
+                updatedData.getName(),
+                updatedData.getActivityType(),
+                updatedData.getAddress(),
+                updatedData.getPhone(),
+                updatedData.getInn(),
+                updatedData.getEmail()
+        );
     }
 
     public boolean deleteById(int id) {
         String sql = "DELETE FROM clients WHERE id = ?";
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setInt(1, id);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка удаления клиента из БД", e);
-        }
+        return db.executeUpdate(sql, id) > 0;
     }
 
     public int getCount() {
         String sql = "SELECT COUNT(*) FROM clients";
-        try (Connection conn = openConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
-            return 0;
-        } catch (SQLException e) {
-            throw new RuntimeException("Ошибка подсчёта клиентов в БД", e);
-        }
+        Integer count = db.queryOne(sql, rs -> rs.getInt(1));
+        return count != null ? count : 0;
     }
 
-    private static Client mapRowToClient(ResultSet rs) throws SQLException {
+    public static Client mapRowToClient(ResultSet rs) throws SQLException {
         return new Client(
                 rs.getInt("id"),
                 rs.getString("name"),
@@ -168,7 +119,7 @@ public class ClientRepDB {
         );
     }
 
-    private static ClientShort mapRowToClientShort(ResultSet rs) throws SQLException {
+    public static ClientShort mapRowToClientShort(ResultSet rs) throws SQLException {
         return new ClientShort(
                 rs.getInt("id"),
                 rs.getString("name"),
