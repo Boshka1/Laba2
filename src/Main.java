@@ -1,23 +1,25 @@
 import models.Client;
 import models.ClientShort;
 import repositories.ClientRepJson;
+import repositories.ClientRepYaml;
 
 import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
         ClientRepJson jsonRepo = new ClientRepJson("data/clients.json");
+        ClientRepYaml yamlRepo = new ClientRepYaml("data/clients.yaml");
 
-        System.out.println("Всего клиентов в JSON: " + jsonRepo.getCount());
-        System.out.println("Клиент #2: " + jsonRepo.getById(2).toShortString());
+        System.out.println("JSON count: " + jsonRepo.getCount());
+        System.out.println("YAML count: " + yamlRepo.getCount());
 
-        List<ClientShort> page2 = jsonRepo.getKNShortList(2, 2);
-        System.out.println("Страница 2 по 2 элемента:");
-        for (ClientShort item : page2) {
+        List<ClientShort> page1 = yamlRepo.getKNShortList(1, 3);
+        System.out.println("YAML страница 1 по 3 элемента:");
+        for (ClientShort item : page1) {
             System.out.println("  " + item);
         }
 
-        Client added = jsonRepo.add(new Client(
+        Client added = yamlRepo.add(new Client(
                 1,
                 "ООО \"НотариусПлюс\"",
                 "Юридические услуги",
@@ -26,20 +28,8 @@ public class Main {
                 "2309887766",
                 "info@notariusplus.ru"
         ));
-        System.out.println("Добавлен с новым ID=" + added.getId() + ", всего: " + jsonRepo.getCount());
-
-        jsonRepo.replaceById(added.getId(), new Client(
-                1,
-                "ООО \"НотариусПлюс Групп\"",
-                "Юридические услуги",
-                "г. Краснодар, ул. Мира, д. 52",
-                "+7 (918) 100-20-31",
-                "2309887766",
-                "office@notariusplus.ru"
-        ));
-        System.out.println("После замены: " + jsonRepo.getById(added.getId()).toShortString());
-
-        jsonRepo.deleteById(added.getId());
-        System.out.println("После удаления, всего: " + jsonRepo.getCount());
+        System.out.println("YAML добавлен с ID=" + added.getId() + ", всего: " + yamlRepo.getCount());
+        yamlRepo.deleteById(added.getId());
+        System.out.println("YAML после удаления, всего: " + yamlRepo.getCount());
     }
 }
