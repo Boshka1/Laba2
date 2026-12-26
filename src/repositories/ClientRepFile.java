@@ -12,16 +12,32 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-public class ClientRepJson {
+public class ClientRepFile implements ClientRepository {
     private final Path filePath;
+    private FileStorageStrategy strategy;
     private final List<Client> clients = new ArrayList<>();
 
-    public ClientRepJson(String filePath) {
+    public ClientRepFile(String filePath, FileStorageStrategy strategy) {
         if (filePath == null || filePath.trim().isEmpty()) {
             throw new IllegalArgumentException("Путь к файлу не может быть пустым");
         }
+        if (strategy == null) {
+            throw new IllegalArgumentException("Стратегия хранения не может быть null");
+        }
         this.filePath = Path.of(filePath);
+        this.strategy = strategy;
         readAll();
+    }
+
+    public FileStorageStrategy getStrategy() {
+        return strategy;
+    }
+
+    public void setStrategy(FileStorageStrategy strategy) {
+        if (strategy == null) {
+            throw new IllegalArgumentException("Стратегия хранения не может быть null");
+        }
+        this.strategy = strategy;
     }
 
     public List<Client> readAll() {
@@ -30,49 +46,33 @@ public class ClientRepJson {
             return new ArrayList<>(clients);
         }
         try {
-            String content = Files.readString(filePath, StandardCharsets.UTF_8).trim();
-            if (content.isEmpty() || content.equals("[]")) {
-                return new ArrayList<>(clients);
-            }
-            for (String jsonObj : splitJsonObjects(content)) {
-                clients.add(new Client(jsonObj));
+            String content = Files.readString(filePath, StandardCharsets.UTF_8);
+            if (!content.trim().isEmpty()) {
+                clients.addAll(strategy.parse(content));
             }
             return new ArrayList<>(clients);
         } catch (IOException e) {
-            throw new RuntimeException("Ошибка чтения JSON-файла: " + filePath, e);
+            throw new RuntimeException("Ошибка чтения файла: " + filePath, e);
         }
     }
 
     public void writeAll() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("[\n");
-        for (int i = 0; i < clients.size(); i++) {
-            Client c = clients.get(i);
-            sb.append("  {\n");
-            sb.append("    \"id\": ").append(c.getId()).append(",\n");
-            sb.append("    \"name\": \"").append(escapeJson(c.getName())).append("\",\n");
-            sb.append("    \"activityType\": \"").append(escapeJson(c.getActivityType())).append("\",\n");
-            sb.append("    \"address\": \"").append(escapeJson(c.getAddress())).append("\",\n");
-            sb.append("    \"phone\": \"").append(escapeJson(c.getPhone())).append("\",\n");
-            sb.append("    \"inn\": \"").append(escapeJson(c.getInn())).append("\",\n");
-            sb.append("    \"email\": \"").append(escapeJson(c.getEmail())).append("\"\n");
-            sb.append("  }");
-            if (i < clients.size() - 1) {
-                sb.append(",");
-            }
-            sb.append("\n");
-        }
-        sb.append("]\n");
+        String content = strategy.serialize(clients);
         try {
             if (filePath.getParent() != null) {
                 Files.createDirectories(filePath.getParent());
             }
-            Files.writeString(filePath, sb.toString(), StandardCharsets.UTF_8);
+            Files.writeString(filePath, content, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new RuntimeException("Ошибка записи JSON-файла: " + filePath, e);
+            throw new RuntimeException("Ошибка записи файла: " + filePath, e);
         }
     }
 
+    public List<Client> getAll() {
+        return new ArrayList<>(clients);
+    }
+
+    @Override
     public Client getById(int id) {
         for (Client client : clients) {
             if (client.getId() == id) {
@@ -82,6 +82,7 @@ public class ClientRepJson {
         return null;
     }
 
+    @Override
     public List<ClientShort> getKNShortList(int k, int n) {
         if (k < 1 || n < 1) {
             throw new IllegalArgumentException("Параметры k и n должны быть >= 1");
@@ -103,6 +104,7 @@ public class ClientRepJson {
         writeAll();
     }
 
+    @Override
     public Client add(Client client) {
         if (client == null) {
             throw new IllegalArgumentException("Объект Client не может быть null");
@@ -128,6 +130,7 @@ public class ClientRepJson {
         return created;
     }
 
+    @Override
     public Client replaceById(int id, Client updatedData) {
         if (updatedData == null) {
             throw new IllegalArgumentException("Объект Client не может быть null");
@@ -152,6 +155,7 @@ public class ClientRepJson {
         throw new IllegalArgumentException("Клиент с ID " + id + " не найден");
     }
 
+    @Override
     public boolean deleteById(int id) {
         for (int i = 0; i < clients.size(); i++) {
             if (clients.get(i).getId() == id) {
@@ -163,6 +167,7 @@ public class ClientRepJson {
         return false;
     }
 
+    @Override
     public int getCount() {
         return clients.size();
     }
@@ -173,47 +178,5 @@ public class ClientRepJson {
                 throw new IllegalArgumentException("Клиент с ИНН " + inn + " уже существует");
             }
         }
-    }
-
-    private static List<String> splitJsonObjects(String jsonArray) {
-        List<String> objects = new ArrayList<>();
-        boolean inQuotes = false;
-        boolean escaped = false;
-        int depth = 0;
-        int start = -1;
-        for (int i = 0; i < jsonArray.length(); i++) {
-            char ch = jsonArray.charAt(i);
-            if (escaped) {
-                escaped = false;
-                continue;
-            }
-            if (ch == '\\' && inQuotes) {
-                escaped = true;
-                continue;
-            }
-            if (ch == '"') {
-                inQuotes = !inQuotes;
-                continue;
-            }
-            if (!inQuotes) {
-                if (ch == '{') {
-                    if (depth == 0) {
-                        start = i;
-                    }
-                    depth++;
-                } else if (ch == '}') {
-                    depth--;
-                    if (depth == 0 && start != -1) {
-                        objects.add(jsonArray.substring(start, i + 1));
-                        start = -1;
-                    }
-                }
-            }
-        }
-        return objects;
-    }
-
-    private static String escapeJson(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
