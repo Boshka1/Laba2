@@ -1,25 +1,28 @@
 import db.DatabaseConnection;
+import models.ClientShort;
+import repositories.ClientFilter;
 import repositories.ClientRepDB;
 import repositories.ClientRepDBAdapter;
-import repositories.ClientRepFile;
-import repositories.ClientRepository;
-import repositories.JsonFileStrategy;
-import repositories.YamlFileStrategy;
+import repositories.ClientRepDBDecorator;
+import repositories.ClientSortField;
 
 import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
-        List<ClientRepository> repositories = List.of(
-                new ClientRepFile("data/clients.json", new JsonFileStrategy()),
-                new ClientRepFile("data/clients.yaml", new YamlFileStrategy()),
-                new ClientRepDBAdapter(new ClientRepDB())
+        ClientRepDBAdapter dbAdapter = new ClientRepDBAdapter(new ClientRepDB());
+        ClientFilter krasnodarFilter = new ClientFilter(null, null, "Краснодар");
+        ClientRepDBDecorator decoratedDb = new ClientRepDBDecorator(
+                dbAdapter,
+                krasnodarFilter,
+                ClientSortField.NAME,
+                true
         );
 
-        for (ClientRepository repo : repositories) {
-            System.out.println(repo.getClass().getSimpleName()
-                    + " -> count=" + repo.getCount()
-                    + ", first=" + repo.getKNShortList(1, 1).get(0));
+        System.out.println("БД с фильтром 'Краснодар', count=" + decoratedDb.getCount());
+        List<ClientShort> sorted = decoratedDb.getKNShortList(1, 10);
+        for (ClientShort item : sorted) {
+            System.out.println("  " + item);
         }
 
         DatabaseConnection.getInstance().close();
